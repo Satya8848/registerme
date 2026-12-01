@@ -1,0 +1,12 @@
+# Non-secret settings. The DB password lives in the Secret "registerme-db",
+# created by scripts/31-deploy-local.sh (never committed to git).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: registerme-config
+data:
+  POSTGRES_DB: registerme
+  POSTGRES_USER: registerme
+  REDIS_URL: redis://redis:6379/0
+  RATE_LIMIT_PER_MINUTE: "0"   # 0 = off, so a load test from one IP is not blocked
+  BCRYPT_ROUNDS: "10"

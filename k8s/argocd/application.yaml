@@ -1,0 +1,21 @@
+# Argo CD watches k8s/base on main and keeps the cluster in sync with git.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: registerme
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Satya8848/registerme.git
+    targetRevision: main
+    path: k8s/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: registerme
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

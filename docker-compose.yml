@@ -1,0 +1,45 @@
+# Local run of all 4 containers. Open http://localhost:8070
+name: registerme
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: registerme
+      POSTGRES_USER: registerme
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localdev}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U registerme"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+
+  backend:
+    build: ./backend
+    image: registerme-backend:local
+    environment:
+      DATABASE_URL: postgresql+psycopg://registerme:${POSTGRES_PASSWORD:-localdev}@postgres:5432/registerme
+      REDIS_URL: redis://redis:6379/0
+      RATE_LIMIT_PER_MINUTE: "30"
+    ports:
+      - "8071:8000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  frontend:
+    build: ./frontend
+    image: registerme-frontend:local
+    ports:
+      - "8070:8080"
+    depends_on: [backend]
+
+volumes:
+  pgdata:

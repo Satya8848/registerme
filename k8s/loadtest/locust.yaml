@@ -1,0 +1,56 @@
+# Locust with its web UI at http://locust.localtest.me
+# The locustfile comes from a ConfigMap built by scripts/60-loadtest-start.sh
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: locust
+  namespace: registerme
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: locust }
+  template:
+    metadata:
+      labels: { app: locust }
+    spec:
+      containers:
+        - name: locust
+          image: locustio/locust:2.32.4
+          args: ["-f", "/mnt/locust/locustfile.py", "--host", "http://backend:8000"]
+          ports:
+            - containerPort: 8089
+          resources:
+            requests: { cpu: 200m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          volumeMounts:
+            - name: locustfile
+              mountPath: /mnt/locust
+      volumes:
+        - name: locustfile
+          configMap: { name: locustfile }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: locust
+  namespace: registerme
+spec:
+  selector: { app: locust }
+  ports:
+    - port: 8089
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: locust
+  namespace: registerme
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: locust.localtest.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: locust, port: { number: 8089 } }

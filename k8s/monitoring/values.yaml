@@ -1,0 +1,20 @@
+# kube-prometheus-stack, trimmed for a laptop.
+grafana:
+  adminPassword: registerme        # local learning cluster only
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts: [grafana.localtest.me]
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false   # pick up our ServiceMonitor
+    scrapeInterval: 15s
+    retention: 2d
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+alertmanager:
+  enabled: false

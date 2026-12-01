@@ -1,0 +1,15 @@
+# python
+__pycache__/
+*.pyc
+.venv/
+*.db
+.pytest_cache/
+.ruff_cache/
+# node
+node_modules/
+dist/
+# control panel runtime data (job logs, backups)
+control-panel/.data/
+# secrets never go to git
+.env
+*.secret

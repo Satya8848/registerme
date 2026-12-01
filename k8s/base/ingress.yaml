@@ -1,0 +1,20 @@
+# http://localhost        -> React app (its nginx proxies /api to the backend)
+# http://localhost/api/*  -> backend directly
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: registerme
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: localhost
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: backend, port: { number: 8000 } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: frontend, port: { number: 8080 } }

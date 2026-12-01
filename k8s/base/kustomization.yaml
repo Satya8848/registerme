@@ -1,0 +1,17 @@
+# Argo CD deploys this folder. The CD workflow updates newTag after every build.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: registerme
+resources:
+  - namespace.yaml
+  - config.yaml
+  - postgres.yaml
+  - redis.yaml
+  - backend.yaml
+  - frontend.yaml
+  - ingress.yaml
+images:
+  - name: ghcr.io/satya8848/registerme-backend
+    newTag: latest
+  - name: ghcr.io/satya8848/registerme-frontend
+    newTag: latest

@@ -1,0 +1,13 @@
+# Same app, but uses images you built on your laptop and loaded into kind
+# (scripts/30-build-load.sh). No registry needed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: ghcr.io/satya8848/registerme-backend
+    newName: registerme-backend
+    newTag: local
+  - name: ghcr.io/satya8848/registerme-frontend
+    newName: registerme-frontend
+    newTag: local

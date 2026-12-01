@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RegisterMe · Control Panel</title>
+<style>
+  :root {
+    --bg: #0f1419; --panel: #161c24; --panel2: #1c2430; --line: #2a3442; --text: #dbe3ee; --muted: #8b98a9;
+    --blue: #4c8dff; --green: #3ecf8e; --red: #ff6b6b; --amber: #f5b942; --violet: #b18cff;
+    --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 15px; margin: 0; white-space: nowrap; }
+  header h1 span { color: var(--muted); font-weight: 400; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .chip.on { color: var(--green); border-color: #245c45; }
+  .chip.off { color: var(--red); border-color: #5c2a2a; }
+  .layout { display: grid; grid-template-columns: 170px 1fr; min-height: calc(100vh - 49px); }
+  .layout.with-log { grid-template-columns: 170px 1fr minmax(420px, 42%); }
+  nav { border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+  nav button { text-align: left; background: none; border: 0; color: var(--muted); padding: 8px 10px; border-radius: 6px; cursor: pointer; font: inherit; display: flex; justify-content: space-between; }
+  nav button:hover { background: var(--panel2); color: var(--text); }
+  nav button.active { background: var(--panel2); color: var(--text); font-weight: 600; }
+  .badge-n { background: var(--blue); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 7px; }
+  main { padding: 18px 22px; overflow: auto; min-width: 0; }
+  h2 { font-size: 17px; margin: 0 0 4px; }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
+  .step { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 10px 0; border-top: 1px solid var(--line); align-items: center; }
+  .step:first-of-type { border-top: 0; }
+  .step .name { font-weight: 600; }
+  .step .help { color: var(--muted); font-size: 12.5px; }
+  .step .meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .step .actions { display: flex; gap: 6px; align-items: center; grid-row: span 2; }
+  .args { display: flex; gap: 6px; }
+  .args input, .args select { width: 70px; }
+  .args input[type=text] { width: 190px; }
+  input, select, textarea { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
+  textarea { width: 100%; font-family: var(--mono); font-size: 12.5px; min-height: 420px; resize: vertical; tab-size: 2; }
+  button.btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
+  button.btn:hover { border-color: var(--blue); }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button.danger { color: var(--red); }
+  a.link { color: var(--blue); text-decoration: none; font-size: 13px; }
+  code, .mono { font-family: var(--mono); font-size: 12px; }
+  .st { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--panel2); white-space: nowrap; }
+  .st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .st.running::before, .st.Rolling::before, .st.in_progress::before, .st.queued::before, .st.Progressing::before { background: var(--blue); animation: pulse 1s infinite; }
+  .st.success::before, .st.Healthy::before, .st.Synced::before, .st.Running::before { background: var(--green); }
+  .st.failed::before, .st.failure::before, .st.Failed::before, .st.Degraded::before, .st.OutOfSync::before { background: var(--red); }
+  .st.cancelled::before, .st.interrupted::before, .st.Pending::before, .st.Missing::before { background: var(--amber); }
+  @keyframes pulse { 50% { opacity: .3; } }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: var(--panel2); }
+  .bar { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; width: 90px; display: inline-block; vertical-align: middle; }
+  .bar i { display: block; height: 100%; background: var(--green); }
+  .bar.warn i { background: var(--blue); }
+  .warn-text { color: var(--amber); } .err-text { color: var(--red); } .ok-text { color: var(--green); }
+  /* log drawer */
+  aside { border-left: 1px solid var(--line); background: #0b0f14; display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 49px); position: sticky; top: 49px; }
+  aside .head { padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  aside .head .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  aside .head .title { font-weight: 600; }
+  aside .head .info { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .tb { margin: 10px 14px 0; border: 1px solid #5c2a2a; background: #1e1214; border-radius: 8px; padding: 10px 12px; font-family: var(--mono); font-size: 12px; color: #ffb4b4; white-space: pre-wrap; max-height: 34%; overflow: auto; }
+  .tb b { color: var(--red); font-family: system-ui; display: block; margin-bottom: 4px; }
+  pre.log { flex: 1; margin: 0; padding: 12px 14px; overflow: auto; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+  .l-cmd { color: var(--violet); } .l-step { color: var(--blue); font-weight: 700; } .l-ok { color: var(--green); } .l-err { color: var(--red); } .l-meta { color: var(--muted); } .l-warn { color: var(--amber); }
+  /* modal + toast */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 20; }
+  .modal.show { display: flex; }
+  .modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; width: min(1000px, 92vw); max-height: 86vh; display: flex; flex-direction: column; }
+  .modal .box .head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .modal pre { margin: 0; padding: 14px; overflow: auto; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; }
+  #toasts { position: fixed; bottom: 16px; left: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 30; }
+  .toast { background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--blue); padding: 10px 14px; border-radius: 8px; min-width: 280px; cursor: pointer; }
+  .toast.ok { border-left-color: var(--green); } .toast.bad { border-left-color: var(--red); }
+  .diff .add { color: var(--green); } .diff .del { color: var(--red); } .diff .hunk { color: var(--blue); }
+  .row-flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .kv { display: grid; grid-template-columns: 220px 1fr; gap: 8px 12px; align-items: center; }
+  .kv label { font-family: var(--mono); font-size: 12.5px; }
+  .kv small { grid-column: 2; color: var(--muted); margin-top: -6px; }
+  .empty { color: var(--muted); padding: 20px 0; }
+  .flow { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: pre; overflow-x: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RegisterMe <span>· DevOps Control Panel</span></h1>
+  <div class="chips" id="chips"></div>
+</header>
+<div class="layout" id="layout">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+  <aside id="drawer" hidden></aside>
+</div>
+<div class="modal" id="modal"><div class="box"><div class="head"><b id="modal-title"></b><button class="btn" onclick="closeModal()">Close</button></div><pre id="modal-body"></pre></div></div>
+<div id="toasts"></div>
+
+<script>
+const S = { tab: location.hash.slice(1) || "pipeline", steps: [], jobs: [], status: null, cluster: null, cicd: null,
+            openJob: null, logLines: [], logNext: 0, follow: true, files: [], file: null, prevStatus: {} };
+const TABS = [["pipeline","Pipeline"],["jobs","Jobs"],["cluster","Cluster"],["cicd","CI/CD"],["config","Config"]];
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ago = (t) => { if (!t) return ""; const s = Math.max(0, Date.now()/1000 - t); return s < 60 ? `${s|0}s ago` : s < 3600 ? `${(s/60)|0}m ago` : s < 86400 ? `${(s/3600)|0}h ago` : `${(s/86400)|0}d ago`; };
+const dur = (s) => s == null ? "" : s < 60 ? `${s.toFixed(1)}s` : `${Math.floor(s/60)}m ${Math.round(s%60)}s`;
+const st = (v, label) => `<span class="st ${esc(String(v).split(" ")[0])}">${esc(label ?? v)}</span>`;
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || res.statusText);
+  return body;
+}
+function toast(text, kind = "", onclick) {
+  const el = document.createElement("div");
+  el.className = `toast ${kind}`; el.innerHTML = text;
+  el.onclick = () => { onclick && onclick(); el.remove(); };
+  $("#toasts").appendChild(el); setTimeout(() => el.remove(), 7000);
+}
+function showModal(title, html) { $("#modal-title").textContent = title; $("#modal-body").innerHTML = html; $("#modal").classList.add("show"); }
+function closeModal() { $("#modal").classList.remove("show"); }
+document.addEventListener("keydown", e => e.key === "Escape" && closeModal());
+
+// ---------------------------------------------------------------- jobs
+async function runStep(stepId, args = {}, confirmText) {
+  if (confirmText && !confirm(confirmText)) return;
+  try { const job = await api("/api/jobs", { method: "POST", body: { step_id: stepId, args } }); await refreshJobs(); openJob(job.id); }
+  catch (e) { toast(`<b>Could not start</b><br>${esc(e.message)}`, "bad"); }
+}
+function stepArgs(stepId) {
+  const out = {};
+  document.querySelectorAll(`[data-arg-for="${stepId}"]`).forEach(i => out[i.name] = i.value);
+  return out;
+}
+async function retryJob(id) {
+  try { const job = await api(`/api/jobs/${id}/retry`, { method: "POST" }); await refreshJobs(); openJob(job.id); }
+  catch (e) { toast(esc(e.message), "bad"); }
+}
+async function cancelJob(id) {
+  if (!confirm("Cancel this job?")) return;
+  try { await api(`/api/jobs/${id}/cancel`, { method: "POST" }); } catch (e) { toast(esc(e.message), "bad"); }
+}
+async function refreshJobs() {
+  S.jobs = await api("/api/jobs");
+  for (const j of S.jobs) {
+    const before = S.prevStatus[j.id];
+    if (before === "running" && j.status !== "running") {
+      const ok = j.status === "success";
+      toast(`<b>${ok ? "✔" : "✘"} ${esc(j.label)}</b> ${esc(j.status)} in ${dur(j.duration)}${ok ? "" : "<br><small>click to see the traceback</small>"}`,
+            ok ? "ok" : "bad", () => openJob(j.id));
+    }
+    S.prevStatus[j.id] = j.status;
+  }
+  const running = S.jobs.filter(j => j.status === "running").length;
+  document.querySelector('[data-tab="jobs"] .badge-n')?.remove();
+  if (running) document.querySelector('[data-tab="jobs"]').insertAdjacentHTML("beforeend", `<span class="badge-n">${running}</span>`);
+  const typing = document.activeElement?.closest?.("#main") && ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName);
+  if ((S.tab === "pipeline" || S.tab === "jobs") && !typing) render();
+}
+function lastJob(stepId) { return S.jobs.find(j => j.step_id === stepId); }
+
+function openJob(id) {
+  S.openJob = id; S.logLines = []; S.logNext = 0; S.follow = true;
+  $("#drawer").hidden = false; $("#layout").classList.add("with-log");
+  renderDrawer(); pollLog();
+}
+function closeJob() { S.openJob = null; $("#drawer").hidden = true; $("#layout").classList.remove("with-log"); }
+
+function lineClass(l) {
+  if (l.startsWith("$ ")) return "l-cmd";
+  if (l.startsWith("==>")) return "l-step";
+  if (l.startsWith("!!") || l.startsWith("✘") || /\b(error|Error|ERROR|failed|FAILED)\b/.test(l)) return "l-err";
+  if (l.startsWith("✔") || l.startsWith("✓")) return "l-ok";
+  if (l.startsWith("#") || l.startsWith("---")) return "l-meta";
+  if (/\bwarn(ing)?\b/i.test(l)) return "l-warn";
+  return "";
+}
+async function pollLog() {
+  if (!S.openJob) return;
+  const id = S.openJob;
+  try {
+    const r = await api(`/api/jobs/${id}/log?offset=${S.logNext}`);
+    if (id !== S.openJob) return;
+    S.logNext = r.next;
+    S.jobInfo = r.job;
+    const pre = $("#log");
+    if (pre && r.lines.length) {
+      pre.insertAdjacentHTML("beforeend", r.lines.map(l => `<span class="${lineClass(l)}">${esc(l)}</span>`).join("\n") + "\n");
+      if (S.follow) pre.scrollTop = pre.scrollHeight;
+    }
+    renderDrawerHead();
+    if (r.job.status === "running") setTimeout(pollLog, 1000);
+  } catch (e) { setTimeout(pollLog, 3000); }
+}
+function renderDrawer() {
+  $("#drawer").innerHTML = `<div class="head" id="drawer-head"></div><div id="tb"></div>
+    <pre class="log" id="log"></pre>`;
+  $("#log").addEventListener("scroll", e => { const p = e.target; S.follow = p.scrollTop + p.clientHeight >= p.scrollHeight - 30; });
+}
+function renderDrawerHead() {
+  const j = S.jobInfo; if (!j) return;
+  const retryOf = j.retry_of ? ` · retry of <a class="link" href="#" onclick="openJob('${j.retry_of}');return false">${j.retry_of}</a>` : "";
+  $("#drawer-head").innerHTML = `<div class="row"><span class="title">${esc(j.label)}</span>
+    <span class="row-flex">
+      ${j.status === "running" ? `<button class="btn danger" onclick="cancelJob('${j.id}')">Cancel</button>` : `<button class="btn primary" onclick="retryJob('${j.id}')">${j.status === "success" ? "Run again" : "Retry"}</button>`}
+      <button class="btn" onclick="copyLog()">Copy log</button>
+      <button class="btn" onclick="closeJob()">✕</button></span></div>
+    <div class="info">${st(j.status)} &nbsp;job <code>${j.id}</code> · ${dur(j.duration)}${j.exit_code != null ? ` · exit ${j.exit_code}` : ""}${retryOf}</div>
+    <div class="info"><code>$ ${esc(j.command)}</code></div>`;
+  $("#tb").innerHTML = j.status === "failed" && j.traceback?.length
+    ? `<div class="tb"><b>Traceback: why it failed</b>${esc(j.traceback.join("\n"))}</div>` : "";
+}
+async function copyLog() { await navigator.clipboard.writeText($("#log").innerText); toast("Log copied", "ok"); }
+
+// ---------------------------------------------------------------- renderers
+function renderNav() {
+  $("#nav").innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}" class="${S.tab === id ? "active" : ""}" onclick="go('${id}')">${label}</button>`).join("");
+}
+function go(tab) { S.tab = tab; location.hash = tab; renderNav(); render(); if (tab === "cluster") refreshCluster(); if (tab === "cicd") refreshCicd(); if (tab === "config") loadConfig(); }
+
+function renderChips() {
+  const s = S.status; if (!s) return;
+  const chip = (label, on) => `<span class="chip ${on ? "on" : "off"}">${label}</span>`;
+  $("#chips").innerHTML = Object.entries(s.tools).map(([t, on]) => chip(t, on)).join("") +
+    chip("docker running", s.docker) + chip("compose", s.compose) + chip("kind cluster", s.cluster) +
+    chip("argo cd", s.argocd) + chip("monitoring", s.monitoring) +
+    (s.running.length ? `<span class="chip" style="color:var(--blue)">⏳ ${s.running.map(j => esc(j.label)).join(", ")}</span>` : "");
+}
+
+function render() {
+  const m = $("#main");
+  if (S.tab === "pipeline") m.innerHTML = renderPipeline();
+  else if (S.tab === "jobs") m.innerHTML = renderJobs();
+  else if (S.tab === "cluster") m.innerHTML = renderCluster();
+  else if (S.tab === "cicd") m.innerHTML = renderCicd();
+  else if (S.tab === "config") { if (!$("#config-root")) m.innerHTML = renderConfigShell(); }
+}
+
+function renderPipeline() {
+  const groups = {};
+  S.steps.filter(s => !s.hidden).forEach(s => (groups[s.group] ??= []).push(s));
+  const keep = {}; document.querySelectorAll("[data-arg-for]").forEach(i => keep[`${i.dataset.argFor}:${i.name}`] = i.value);
+  return `<h2>Pipeline</h2><p class="sub">Run the steps top to bottom. Each button runs one script, which is tracked as a job with live logs. Click a script name to read it first.</p>
+  <div class="grid2">${Object.entries(groups).map(([g, steps]) => `<div class="card"><h3 style="margin-top:0">${esc(g)}</h3>
+    ${steps.map(s => {
+      const j = lastJob(s.id), running = j?.status === "running";
+      const args = (s.args || []).map(a => {
+        const v = keep[`${s.id}:${a.name}`] ?? a.default ?? "";
+        return a.type === "choice"
+          ? `<select data-arg-for="${s.id}" name="${a.name}">${a.choices.map(c => `<option ${c === v ? "selected" : ""}>${c}</option>`).join("")}</select>`
+          : `<input data-arg-for="${s.id}" name="${a.name}" type="${a.type === "text" ? "text" : "number"}" value="${esc(v)}" title="${a.name}" placeholder="${a.name}">`;
+      }).join("");
+      return `<div class="step"><div><div class="name">${esc(s.label)}</div>${s.help ? `<div class="help">${esc(s.help)}</div>` : ""}</div>
+        <div class="actions">${args ? `<span class="args">${args}</span>` : ""}
+          <button class="btn ${s.danger ? "danger" : "primary"}" ${running ? "disabled" : ""} onclick='runStep("${s.id}", stepArgs("${s.id}"), ${JSON.stringify(s.danger || "")})'>${running ? "Running…" : "Run"}</button></div>
+        <div class="meta"><a class="link mono" href="#" onclick="viewSource('${s.id}');return false">${esc(s.script)}</a>
+          ${j ? `· <a href="#" class="link" onclick="openJob('${j.id}');return false">${st(j.status)}</a> ${ago(j.started_at)}` : "· never run"}
+          ${j && ["failed","cancelled","interrupted"].includes(j.status) ? `<button class="btn" onclick="retryJob('${j.id}')">Retry</button>` : ""}
+          ${s.link ? `· <a class="link" target="_blank" href="${s.link}">open ${esc(s.link.replace(/^https?:\/\//, ""))} ↗</a>` : ""}</div></div>`;
+    }).join("")}</div>`).join("")}</div>`;
+}
+async function viewSource(id) { const r = await api(`/api/steps/${id}/source`); showModal(r.path, esc(r.source)); }
+
+function renderJobs() {
+  if (!S.jobs.length) return `<h2>Jobs</h2><p class="empty">No jobs yet. Start one from the Pipeline tab.</p>`;
+  return `<h2>Jobs</h2><p class="sub">Every run is kept with its full log. Click a row to open it.</p><div class="card"><table>
+    <tr><th>Status</th><th>Step</th><th>Command</th><th>Started</th><th>Duration</th><th>Exit</th><th></th></tr>
+    ${S.jobs.map(j => `<tr class="click" onclick="openJob('${j.id}')"><td>${st(j.status)}</td><td>${esc(j.label)}${j.retry_of ? ' <span class="warn-text">↻</span>' : ""}</td>
+      <td><code>${esc(j.command)}</code></td><td>${ago(j.started_at)}</td><td>${dur(j.duration)}</td><td>${j.exit_code ?? ""}</td>
+      <td onclick="event.stopPropagation()">${j.status === "running" ? `<button class="btn danger" onclick="cancelJob('${j.id}')">Cancel</button>` : `<button class="btn" onclick="retryJob('${j.id}')">${j.status === "success" ? "Run again" : "Retry"}</button>`}</td></tr>`).join("")}
+  </table></div>`;
+}
+
+// ----- cluster
+async function refreshCluster() { try { S.cluster = await api("/api/cluster"); } catch (e) { S.cluster = { error: e.message }; } if (S.tab === "cluster") render(); }
+function renderCluster() {
+  const c = S.cluster;
+  if (!c) return `<h2>Cluster</h2><p class="empty">Loading…</p>`;
+  if (c.error) return `<h2>Cluster</h2><div class="card warn-text">${esc(c.error)}</div>`;
+  const restartable = ["backend","frontend","redis","postgres","locust"], rollbackable = ["backend","frontend"];
+  return `<h2>Cluster <span class="sub" style="font-size:13px;font-weight:400">· namespace registerme · refreshes every 4s</span></h2>
+  <div class="row-flex" style="margin:8px 0 14px">${c.nodes.map(n => `<span class="chip ${n.ready === "True" ? "on" : "off"}">${esc(n.name)} · ${n.role}</span>`).join("")}</div>
+  <div class="card"><h3 style="margin-top:0">Workloads: rollout tracking</h3>${c.workloads.length ? `<table>
+    <tr><th>Name</th><th>State</th><th>Ready</th><th>Updated</th><th>Image</th><th></th></tr>
+    ${c.workloads.map(w => `<tr><td><b>${esc(w.name)}</b> <span class="sub" style="font-size:11px">${w.kind}</span></td>
+      <td>${st(w.state)}${w.state === "Failed" ? `<div class="err-text" style="font-size:12px">${esc(w.message)}</div>` : ""}</td>
+      <td><span class="bar ${w.ready < w.desired ? "warn" : ""}"><i style="width:${w.desired ? 100 * w.ready / w.desired : 0}%"></i></span> ${w.ready}/${w.desired}</td>
+      <td>${w.updated}/${w.desired}</td><td><code>${esc(w.image)}</code></td>
+      <td class="row-flex">${restartable.includes(w.name) ? `<button class="btn" onclick="runStep('restart',{deployment:'${w.name}'},'Rolling restart of ${w.name}?')">Restart</button>` : ""}
+        ${rollbackable.includes(w.name) ? `<button class="btn danger" onclick="runStep('rollback',{deployment:'${w.name}'},'Roll back ${w.name} to the previous revision?')">Rollback</button>` : ""}</td></tr>`).join("")}
+  </table>` : `<p class="empty">Nothing deployed yet. Run "Deploy & track rollout".</p>`}</div>
+  ${c.hpa.length ? `<div class="card"><h3 style="margin-top:0">Autoscaler</h3><table><tr><th>HPA</th><th>Replicas (current → desired)</th><th>Min/Max</th><th>CPU vs target</th></tr>
+    ${c.hpa.map(h => `<tr><td>${esc(h.name)}</td><td><b>${h.current ?? "?"}</b> → ${h.desired ?? "?"}</td><td>${h.min}/${h.max}</td>
+      <td>${h.cpu == null ? '<span class="warn-text">waiting for metrics…</span>' : `<span class="${h.cpu > h.target ? "warn-text" : "ok-text"}">${h.cpu}%</span> / ${h.target}%`}</td></tr>`).join("")}</table></div>` : ""}
+  <div class="card"><h3 style="margin-top:0">Pods</h3>${c.pods.length ? `<table>
+    <tr><th>Pod</th><th>Phase</th><th>Ready</th><th>Restarts</th><th>Problem</th><th>CPU</th><th>Mem</th><th>Node</th><th>Age</th><th></th></tr>
+    ${c.pods.map(p => `<tr><td><code>${esc(p.name)}</code></td><td>${st(p.phase)}</td><td>${p.ready}</td>
+      <td class="${p.restarts ? "warn-text" : ""}">${p.restarts}</td><td class="err-text">${esc(p.reason)}</td>
+      <td>${p.cpu ?? ""}</td><td>${p.memory ?? ""}</td><td class="sub" style="font-size:12px">${esc(p.node.replace("registerme-", ""))}</td><td>${p.age}</td>
+      <td class="row-flex"><button class="btn" onclick="podText('${p.name}','logs')">Logs</button>
+        ${p.restarts ? `<button class="btn" onclick="podText('${p.name}','logs',true)">Crash logs</button>` : ""}
+        <button class="btn" onclick="podText('${p.name}','describe')">Describe</button></td></tr>`).join("")}
+  </table>` : `<p class="empty">No pods.</p>`}</div>
+  <div class="card"><h3 style="margin-top:0">Events (newest first)</h3>${c.events.length ? `<table><tr><th>Type</th><th>Reason</th><th>Object</th><th>Message</th><th>Age</th></tr>
+    ${c.events.map(e => `<tr><td class="${e.type === "Warning" ? "err-text" : "sub"}">${esc(e.type)}</td><td>${esc(e.reason)}</td><td><code>${esc(e.object)}</code></td>
+      <td>${esc(e.message)}${e.count > 1 ? ` <span class="sub">×${e.count}</span>` : ""}</td><td>${e.age}</td></tr>`).join("")}</table>` : `<p class="empty">No events.</p>`}</div>`;
+}
+async function podText(name, kind, previous = false) {
+  showModal(`${kind}${previous ? " (previous container)" : ""} · ${name}`, "Loading…");
+  const r = await api(`/api/pods/${name}/${kind}${previous ? "?previous=true" : ""}`);
+  $("#modal-body").innerHTML = r.text.split("\n").map(l => `<span class="${lineClass(l)}">${esc(l)}</span>`).join("\n") || "(empty)";
+}
+
+// ----- CI/CD
+async function refreshCicd() { try { S.cicd = await api("/api/cicd"); } catch (e) { S.cicd = { runs_error: e.message }; } if (S.tab === "cicd") render(); }
+function renderCicd() {
+  const c = S.cicd;
+  const flow = `git push ─▶ GitHub Actions: test (ruff, pytest, vite build) ─▶ smoke test (docker compose)
+           ─▶ build + push images to ghcr.io (tag = commit sha) ─▶ commit new tag to k8s/base
+           ─▶ Argo CD sees the commit ─▶ rolling update in kind ─▶ Cluster tab shows the rollout`;
+  if (!c) return `<h2>CI/CD</h2><p class="empty">Loading…</p>`;
+  const a = c.argocd;
+  return `<h2>CI/CD</h2><p class="sub">HEAD: <code>${esc(c.head)}</code> · repo: <code>${esc(S.status?.remote || "no remote")}</code></p>
+  <div class="card"><div class="flow">${esc(flow)}</div></div>
+  <div class="card"><h3 style="margin-top:0">Argo CD</h3>${a ? `<div class="row-flex">Sync ${st(a.sync)} Health ${st(a.health)} Revision <code>${esc(a.revision)}</code> ${a.operation ? `Last op ${st(a.operation === "Succeeded" ? "success" : a.operation === "Running" ? "running" : "failed", a.operation)}` : ""}
+     <a class="link" target="_blank" href="http://argocd.localtest.me">open Argo CD ↗</a></div>
+     ${a.message ? `<p class="${a.operation === "Failed" || a.operation === "Error" ? "err-text" : "sub"}" style="margin:8px 0 0">${esc(a.message)}</p>` : ""}
+     ${a.resources.length ? `<table style="margin-top:10px"><tr><th>Kind</th><th>Name</th><th>Sync</th><th>Health</th></tr>${a.resources.map(r => `<tr><td>${esc(r.kind)}</td><td>${esc(r.name)}</td><td>${st(r.status)}</td><td>${r.health ? st(r.health) : ""}</td></tr>`).join("")}</table>` : ""}`
+    : `<p class="empty">Argo CD is not installed. Run "Install Argo CD" in the Pipeline tab.</p>`}</div>
+  <div class="card"><h3 style="margin-top:0">GitHub Actions runs</h3>${c.runs_error ? `<p class="warn-text">${esc(c.runs_error)}</p>` : !c.runs?.length ? `<p class="empty">No runs yet. Push to trigger the pipeline.</p>` : `<table>
+    <tr><th>Result</th><th>Workflow</th><th>Commit</th><th>Branch</th><th>Event</th><th>When</th><th></th></tr>
+    ${c.runs.map(r => { const res = r.status === "completed" ? r.conclusion : r.status;
+      return `<tr><td>${st(res)}</td><td>${esc(r.workflowName)}</td><td>${esc(r.displayTitle)} <code>${esc(r.headSha.slice(0,7))}</code></td><td>${esc(r.headBranch)}</td><td>${esc(r.event)}</td>
+      <td>${ago(Date.parse(r.createdAt)/1000)}</td><td class="row-flex"><a class="link" target="_blank" href="${r.url}">open ↗</a>
+      ${r.conclusion === "failure" ? `<button class="btn" onclick="runStep('ci-failed-log',{run_id:'${r.databaseId}'})">Failed log</button>
+        <button class="btn primary" onclick="runStep('ci-rerun',{run_id:'${r.databaseId}'})">Rerun failed</button>` : ""}</td></tr>`; }).join("")}</table>`}</div>`;
+}
+
+// ----- config
+function renderConfigShell() {
+  return `<div id="config-root"><h2>Config</h2><p class="sub">Edit settings and manifests here. Every save is validated and backed up. Then apply it to the cluster (fast feedback) or commit & push (GitOps: Argo CD deploys it).</p>
+  <div class="grid2">
+   <div class="card"><h3 style="margin-top:0">App settings (ConfigMap + autoscaler)</h3><div id="settings" class="kv"></div>
+     <div class="row-flex" style="margin-top:14px"><button class="btn primary" onclick="saveSettings()">Save settings</button></div></div>
+   <div class="card"><h3 style="margin-top:0">After saving</h3>
+     <div class="row-flex"><button class="btn primary" onclick="runStep('apply-config')">Apply to cluster</button>
+       <input type="text" id="commit-msg" value="config: update settings" style="width:220px">
+       <button class="btn" onclick="runStep('git-push',{message:$('#commit-msg').value})">Commit & push</button></div>
+     <p class="sub" style="margin-top:10px">If Argo CD is installed it will undo live-only changes (self-heal). Use Commit & push so git stays the source of truth.</p>
+     <h3>Uncommitted changes</h3><pre class="mono diff" id="gitdiff" style="max-height:300px;overflow:auto;margin:0"></pre></div>
+  </div>
+  <div class="card"><div class="row-flex"><h3 style="margin:0">File editor</h3><select id="file-select" onchange="loadFile(this.value)"></select>
+    <button class="btn primary" onclick="saveFile()">Validate & save</button><button class="btn" onclick="loadFile($('#file-select').value)">Revert</button><span id="file-msg" class="sub"></span></div>
+    <textarea id="file-text" spellcheck="false" style="margin-top:10px"></textarea></div></div>`;
+}
+const diffHtml = (d) => d ? d.split("\n").map(l => `<span class="${l.startsWith("+") ? "add" : l.startsWith("-") ? "del" : l.startsWith("@@") ? "hunk" : ""}">${esc(l)}</span>`).join("\n") : '<span class="sub">no changes</span>';
+async function loadConfig() {
+  const cfg = await api("/api/config/settings");
+  $("#settings").innerHTML = cfg.settings.map(s => `<label>${esc(s.key)}</label><input data-setting="${esc(s.key)}" value="${esc(s.value)}">${s.comment ? `<small>${esc(s.comment)}</small>` : ""}`).join("") +
+    `<label>HPA minReplicas</label><input type="number" id="hpa-min" value="${cfg.hpa.min}"><label>HPA maxReplicas</label><input type="number" id="hpa-max" value="${cfg.hpa.max}">
+     <label>HPA CPU target %</label><input type="number" id="hpa-cpu" value="${cfg.hpa.cpu}">`;
+  S.files = await api("/api/config/files");
+  $("#file-select").innerHTML = S.files.map(f => `<option ${f === S.file ? "selected" : ""}>${esc(f)}</option>`).join("");
+  await loadFile(S.file || "k8s/base/config.yaml"); await loadGitDiff();
+}
+async function loadFile(path) { S.file = path; $("#file-select").value = path; const r = await api(`/api/config/file?path=${encodeURIComponent(path)}`); $("#file-text").value = r.content; $("#file-msg").textContent = ""; }
+async function loadGitDiff() { const r = await api("/api/config/git-diff"); $("#gitdiff").innerHTML = r.status ? esc(r.status) + "\n" + diffHtml(r.diff) : '<span class="sub">working tree clean</span>'; }
+async function saveSettings() {
+  const settings = {}; document.querySelectorAll("[data-setting]").forEach(i => settings[i.dataset.setting] = i.value.trim());
+  try {
+    const r = await api("/api/config/settings", { method: "PUT", body: { settings, hpa: { min: +$("#hpa-min").value, max: +$("#hpa-max").value, cpu: +$("#hpa-cpu").value } } });
+    toast(r.changed ? "<b>Saved.</b> Now Apply to cluster or Commit & push." : "No changes", "ok");
+    if (r.changed) showModal("Saved changes", diffHtml(r.diff));
+    await loadGitDiff(); if (S.file) loadFile(S.file);
+  } catch (e) { toast(`<b>Not saved</b><br>${esc(e.message)}`, "bad"); }
+}
+async function saveFile() {
+  try {
+    const r = await api("/api/config/file", { method: "PUT", body: { path: S.file, content: $("#file-text").value } });
+    $("#file-msg").innerHTML = r.changed ? `<span class="ok-text">✔ saved, backup in ${esc(r.backup)}</span>` : "no changes";
+    if (r.changed) showModal(`Saved ${S.file}`, diffHtml(r.diff));
+    await loadGitDiff();
+  } catch (e) { $("#file-msg").innerHTML = `<span class="err-text">✘ ${esc(e.message.split("\n")[0])}</span>`; showModal("Validation failed: file NOT saved", esc(e.message)); }
+}
+
+// ---------------------------------------------------------------- loops
+async function refreshStatus() { try { S.status = await api("/api/status"); renderChips(); } catch {} }
+async function boot() {
+  S.steps = await api("/api/steps");
+  renderNav(); await refreshJobs(); S.jobs.forEach(j => S.prevStatus[j.id] = j.status);
+  refreshStatus(); go(S.tab);
+  setInterval(refreshJobs, 2000);
+  setInterval(refreshStatus, 5000);
+  setInterval(() => S.tab === "cluster" && refreshCluster(), 4000);
+  setInterval(() => S.tab === "cicd" && refreshCicd(), 10000);
+}
+boot();
+</script>
+</body>
+</html>
