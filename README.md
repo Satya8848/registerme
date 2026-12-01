@@ -80,8 +80,7 @@ The panel binds to `127.0.0.1` only. It is a developer tool and is never deploye
 | `publish` | push to main | builds both images, pushes `ghcr.io/satya8848/registerme-*:{sha,latest}`, Trivy scan |
 | `deploy` | push to main | commits the new sha into `k8s/base/kustomization.yaml` → Argo CD rolls it out |
 
-**One-time step after the first publish:** GHCR packages start private. Make both public so kind can pull them without credentials:
-`https://github.com/users/Satya8848/packages/container/registerme-backend/settings` (same for `registerme-frontend`) → *Change visibility → Public*. The **Check GHCR images are public** button verifies this.
+The images inherit the public visibility of this repo, so kind and Argo CD pull them without credentials. The **Check GHCR images are public** button verifies this. If one ever shows private, fix it under the package's *Settings → Change visibility*.
 
 ## Design decisions (interview notes)
 
