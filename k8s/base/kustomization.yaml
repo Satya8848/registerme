@@ -12,6 +12,6 @@ resources:
   - ingress.yaml
 images:
   - name: ghcr.io/satya8848/registerme-backend
-    newTag: latest
+    newTag: "b0fd945"
   - name: ghcr.io/satya8848/registerme-frontend
-    newTag: latest
+    newTag: "b0fd945"
